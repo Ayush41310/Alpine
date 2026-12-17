@@ -1,0 +1,7 @@
+# Preview wallpaper
+
+[public/alpine.png](public/alpine.png) was generated using the built-in image generation tool. The browser preview displays it as a backdrop.
+
+## Final prompt
+
+Create an original, spectacular premium photographic desktop wallpaper, wide landscape 16:9. Full bleed, absolutely NO UI or text, no graphics or overlays. A serene view across the high Swiss Alps at sunset, sharply resolved from an elevated vantage. A single powerful jagged triangular glaciated massif in the left middle third, crest at 33% down the frame, streaked with exquisite apricot and saturated flaming coral pink alpenglow catching snow, cool periwinkle violet indigo shadows in rocky folds, windswept atmospheric mist scattering pink light below and around it, distant serried layers of ridges fading into lavender haze on the right, the lower third crossed by clean diagonals of increasingly dark midnight blue rugged mountain foothills with fine texture. The top third is quiet open gradient sky from rich azure cornflower blue at the very top to soft periwinkle to glowing pastel peach-pink at horizon with a few incredibly thin streaks of pink-lit cirrus, no visible sun. Cinematic, exceptionally beautiful, rich vibrant complementary colours, minimalist composition like macOS landscape wallpaper photography, fine crisp detail and strong sense of depth, natural, no buildings, no people, no stars, no water, no trees in foreground, no borders. Wide landscape image.
