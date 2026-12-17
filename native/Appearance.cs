@@ -9,33 +9,28 @@ sealed partial class Alpine {
     int barHeight=34, inset, barWidth;
     int[] flyout;
     string mode="docked";
-    bool fullscreen,transparent,acrylic,dark,glassReady;
+    bool fullscreen,transparent;
     IntPtr probe;
 
     [StructLayout(LayoutKind.Sequential)]
     struct Margins { public int left,right,top,bottom; }
     [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h,ref Margins m);
-    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h,int attribute,ref int value,int size);
-
-    // The desktop compositor blurs real windows. On unsupported systems the UI uses a local wallpaper tint.
-    void Glass(bool clear,bool night){
-        if(!glassReady || clear!=transparent || night!=dark){
-            glassReady=true;transparent=clear;dark=night;
-            const int immersiveDarkMode=20,systemBackdropType=38;
-            int theme=night?1:0,backdrop=clear?1:3; // none or transient window (Acrylic)
-            DwmSetWindowAttribute(Handle,immersiveDarkMode,ref theme,4);
-            acrylic=DwmSetWindowAttribute(Handle,systemBackdropType,ref backdrop,4)==0 && !clear;
-            BackColor=acrylic||clear?Color.Black:Color.FromArgb(225,233,246);
-            view.DefaultBackgroundColor=acrylic||clear?Color.Transparent:Color.White;
-            Post(new{kind="material",message=acrylic?"acrylic":"tint"});
+    // A system backdrop can paint beyond a shaped window's region. Frost is drawn
+    // inside WebView2. Only transparent mode needs glass along the top strip.
+    void Glass(bool clear){
+        if(!clear && !transparent)return;
+        if(clear!=transparent){
+            transparent=clear;
+            BackColor=clear?Color.Black:Color.FromArgb(225,233,246);
+            view.DefaultBackgroundColor=clear?Color.Transparent:Color.White;
         }
-        var frame=new Margins{left=acrylic?-1:0,top=clear?Px(barHeight):0};
+        var frame=new Margins{top=clear?Px(barHeight):0};
         DwmExtendFrameIntoClientArea(Handle,ref frame);
     }
 
     void ApplyAppearance(string value){
         var fields=value.Split(',');
-        if((fields.Length!=5 && fields.Length!=7 && fields.Length!=8) || !new[]{"docked","autohide","maximized","desktop"}.Contains(fields[3]))return;
+        if((fields.Length!=5 && fields.Length!=7) || !new[]{"docked","autohide","maximized","desktop"}.Contains(fields[3]))return;
         int height=int.Parse(fields[0]),offset=int.Parse(fields[1]),length=int.Parse(fields[2]);
         if(height<22 || height>120 || offset<0 || length<=0 || length>32768 || offset>32768)return;
         if(fields.Length>=7){
@@ -46,8 +41,8 @@ sealed partial class Alpine {
         barHeight=height;inset=offset;barWidth=length;
         if(mode!=fields[3])fullscreen=false;
         mode=fields[3];
-        Glass(fields[4]=="1",fields.Length==8 && fields[7]=="1");
         if(reposition)LayoutBar();else Clip(flyout);
+        Glass(fields[4]=="1");
         UpdateVisibility();
     }
 
@@ -62,8 +57,23 @@ sealed partial class Alpine {
         if(!hide && !Visible){Show();TopMost=true;}
     }
 
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+
+    // Check the actual composite and mouse target. Region.IsVisible alone cannot
+    // detect a system backdrop that has leaked beyond the requested region.
+    void CheckDesktop(Form under){
+        var point=new Point(under.Left+under.Width/2,under.Top+Px(96));
+        if(WindowFromPoint(point)!=under.Handle)throw new Exception("Alpine intercepted input outside its UI");
+        using(var pixel=new Bitmap(1,1)){
+            using(var g=Graphics.FromImage(pixel))g.CopyFromScreen(point,Point.Empty,pixel.Size);
+            var actual=pixel.GetPixel(0,0);
+            var expected=under.BackColor;
+            if(Math.Abs(actual.R-expected.R)>5 || Math.Abs(actual.G-expected.G)>5 || Math.Abs(actual.B-expected.B)>5)
+                throw new Exception("Desktop obscured outside Alpine: "+actual);
+        }
+    }
+
     async Task TestAppearance(){
-        Console.WriteLine("Desktop material: "+(acrylic?"Acrylic":"wallpaper tint"));
         var screen=Screen.PrimaryScreen.Bounds;
         int span=(int)(screen.Width/scale);
         ApplyAppearance("52,0,"+span+",docked,0");
@@ -75,7 +85,7 @@ sealed partial class Alpine {
         using(var under=new Form()){
             under.FormBorderStyle=FormBorderStyle.None;
             under.StartPosition=FormStartPosition.Manual;
-            under.Bounds=new Rectangle(screen.Left+screen.Width/2-Px(30),screen.Top,Px(60),Px(50));
+            under.Bounds=new Rectangle(screen.Left+screen.Width/2-Px(30),screen.Top,Px(60),Px(130));
             under.BackColor=Color.FromArgb(38,139,104);
             under.Show();
             probe=under.Handle;
@@ -83,6 +93,7 @@ sealed partial class Alpine {
             Opacity=1;
             BringToFront();
             await Task.Delay(400);
+            CheckDesktop(under);
             using(var baseline=new Bitmap(1,1)){
                 using(var g=Graphics.FromImage(baseline))
                     g.CopyFromScreen(screen.Width/2,Px(15),0,0,new Size(1,1));
@@ -90,9 +101,26 @@ sealed partial class Alpine {
                 Console.WriteLine("Opaque sample "+color);
                 if(Math.Abs(color.G-under.BackColor.G)<6)throw new Exception("Bar not covering test window");
             }
+            await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('main').classList.add('dark')");
+            under.BackColor=Color.FromArgb(225,119,45);
+            await Task.Delay(250);
+            CheckDesktop(under);
+            // Move the test patch next to the open menu, within the host's
+            // bounding box but outside both the menu and the bar.
+            under.Left=screen.Left+Px(12);
+            Post(new{kind="preferences"});
+            await Task.Delay(400);
+            if(!opened || Height<Px(120))throw new Exception("Settings failed to expand the host");
+            CheckDesktop(under);
+            Post(new{kind="close"});
+            await Task.Delay(250);
+            if(Height!=Px(42))throw new Exception("Host remained expanded after closing settings");
+            CheckDesktop(under);
+            under.Left=screen.Left+screen.Width/2-Px(30);
             await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('main').classList.add('clear-bar')");
             ApplyAppearance("42,50,"+(span-100)+",desktop,1");
             await Task.Delay(700);
+            CheckDesktop(under);
             using(var sample=new Bitmap(1,1)){
                 using(var paint=Graphics.FromImage(sample))
                     paint.CopyFromScreen(screen.Width/2,Px(15),0,0,new Size(1,1));
@@ -100,6 +128,11 @@ sealed partial class Alpine {
                 Console.WriteLine("Transparency sample "+result);
                 if(Math.Abs(result.G-under.BackColor.G)>5)throw new Exception("Transparency failed");
             }
+            await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('main').classList.remove('clear-bar','dark')");
+            ApplyAppearance("42,50,"+(span-100)+",desktop,0");
+            await Task.Delay(250);
+            CheckDesktop(under);
+            Console.WriteLine("Desktop colors and mouse targets passed in light, dark, menu-open, closed and transparent states.");
             Opacity=0;under.Opacity=0;
             under.WindowState=FormWindowState.Maximized;
             await Task.Delay(300);

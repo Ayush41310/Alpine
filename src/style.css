@@ -515,23 +515,6 @@ p {
   --bar: #10141eb0;
   --glass: #20202bc4;
 }
-[data-material='acrylic'] .native:not(.clear-bar) {
-  background: transparent;
-  --glass: #f1f6ff9e;
-  --bar: #e9f1ff91;
-}
-[data-material='acrylic'] .native.dark:not(.clear-bar) {
-  --glass: #161d2bab;
-  --bar: #171e2eac;
-}
-[data-material='acrylic'] .native:not(.clear-bar)::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: var(--tint, none) center/cover;
-  opacity: 0.38;
-}
 .native .panel {
   max-height: calc(100dvh - var(--bar-height) - 16px);
   animation: none;

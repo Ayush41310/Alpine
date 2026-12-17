@@ -51,7 +51,7 @@ Alpine targets the last active window with standard Windows shortcuts for File, 
 
 Brightness uses the WMI monitor interface, generally available on integrated displays. Volume uses the default multimedia endpoint. Radio controls use Windows Runtime APIs. Windows settings links are provided for unsupported hardware and permissions. Nearby Sharing and projection use Windows' own controls. Media information depends on an active Windows media session. Playback buttons send system media keys.
 
-Alpine uses Windows Acrylic where available, with a local wallpaper tint as a fallback. Dark Mode changes Alpine's appearance. Focus is a countdown with a completion notification. Neither feature changes Windows-wide preferences.
+Alpine renders its frosted surfaces inside the bar and menus using a local wallpaper tint. Dark Mode changes Alpine's appearance. Focus is a countdown with a completion notification. Neither feature changes Windows-wide preferences.
 
 Preferences and the WebView2 profile live under `%LOCALAPPDATA%\AlpineMenu`. The optional sign-in setting uses the current user's Run key, value `Alpine`. To remove the app, turn off sign-in launch, quit, and remove its folder. You may also remove the local profile. Alpine uses a low-resolution color sample from the current wallpaper locally at startup. The browser preview wallpaper is excluded from the Windows bundle.
 
@@ -86,4 +86,4 @@ $test = Start-Process .\release\Alpine.exe -ArgumentList '--smoke-test' -WindowS
 $test.ExitCode
 ```
 
-An exit code of zero indicates success. Replace `--smoke-test` with `--appbar-test` to exercise resizing, auto-hide and desktop visibility using a temporary test window. The test supplies pointer coordinates to the native visibility logic without moving your mouse. It also checks a test color through the transparent bar and verifies that Windows restores the original work area. The test uses a separate WebView2 profile.
+An exit code of zero indicates success. Replace `--smoke-test` with `--appbar-test` to exercise resizing, auto-hide and desktop visibility using a temporary test window. The test supplies pointer coordinates to the native visibility logic without moving your mouse. It checks the actual screen color and mouse target below the bar and beside an open menu, then verifies that Windows restores the original work area. The test uses a separate WebView2 profile.

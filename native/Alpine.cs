@@ -41,7 +41,9 @@ sealed partial class Alpine : Form {
         ShowInTaskbar=false;
         AutoScaleMode=AutoScaleMode.None;
         BackColor=Color.FromArgb(225,233,246);
-        view.Dock=DockStyle.Fill;
+        // Keep a stable layout viewport for WebView2 to measure menus before showing
+        // them. Only the child uses this size. Windows clips it to the small host.
+        view.Dock=DockStyle.None;
         Controls.Add(view);
         TopMost=!testing;
         if(testing)Opacity=0;
@@ -49,7 +51,8 @@ sealed partial class Alpine : Form {
         reservation.Placed=b=>{
             screenTop=b.Top;
             slideOffset=0;
-            Bounds=new Rectangle(b.Left,b.Top,b.Width,Screen.PrimaryScreen.Bounds.Bottom-b.Top-2);
+            Bounds=new Rectangle(b.Left,b.Top,b.Width,Px(barHeight));
+            view.Size=new Size(b.Width,Screen.PrimaryScreen.Bounds.Bottom-b.Top);
             Clip(flyout);
         };
         reservation.Fullscreen=full=>{
@@ -74,10 +77,12 @@ sealed partial class Alpine : Form {
 
     void Clip(int[] rect){
         flyout=rect;
+        int hostHeight=Px(barHeight);
         var region=new Region(new Rectangle(Px(inset),slideOffset,barWidth>0?Px(barWidth):Width,Math.Max(0,Px(barHeight)-slideOffset)));
         opened=rect!=null && rect[2]>0 && rect[3]>0;
         if(opened){
             int x=Px(rect[0]),y=Px(rect[1]),w=Px(rect[2]),h=Px(rect[3]);
+            hostHeight=Math.Max(hostHeight,Math.Min(view.Height,y+h));
             int d=Math.Min(Math.Min(w,h),Px(rect.Length==5?2*rect[4]:36));
             using(var path=new GraphicsPath()){
                 path.AddArc(x,y,d,d,180,90);path.AddArc(x+w-d,y,d,d,270,90);
@@ -86,7 +91,9 @@ sealed partial class Alpine : Form {
                 region.Union(path);
             }
         }
+        // Install the cutout before expanding so no rectangular background flashes.
         var old=Region;Region=region;if(old!=null)old.Dispose();
+        if(Height!=hostHeight)Height=hostHeight;
     }
     void LayoutBar(){
         scale=GetDpiForWindow(Handle)/96f;
@@ -105,9 +112,10 @@ sealed partial class Alpine : Form {
         originalWorkArea=WorkArea();
         // Let the saved mode decide whether to reserve space, even on the first frame.
         var screen=Screen.PrimaryScreen.Bounds;
-        Bounds=new Rectangle(screen.Left,screen.Top,screen.Width,screen.Height-2);
         scale=GetDpiForWindow(Handle)/96f;
         Region=new Region(Rectangle.Empty);
+        Bounds=new Rectangle(screen.Left,screen.Top,screen.Width,Px(barHeight));
+        view.Size=screen.Size;
     }
     protected override async void OnShown(EventArgs e){
         base.OnShown(e);
@@ -198,7 +206,6 @@ sealed partial class Alpine : Form {
                 case "ready":
                     ready=true;
                     UpdateVisibility();
-                    Post(new{kind="material",message=acrylic?"acrylic":"tint"});
                     Post(new{kind="status",app=Desktop.App,windows=Desktop.Windows()});
                     RefreshStatus();
                     if(!smoke)pulse.Start();
@@ -266,12 +273,12 @@ sealed partial class Alpine : Form {
             if(lastStatus=="")throw new Exception("Missing native status");
             await view.CoreWebView2.ExecuteScriptAsync("document.querySelector('[data-id=controls]').click()");
             await Task.Delay(550);
-            if(!opened || Region.IsVisible(10,Height-10))throw new Exception("Invalid flyout region");
+            if(!opened || Height<=Px(barHeight) || Region.IsVisible(10,Height-10))throw new Exception("Invalid flyout region");
             var rendered=await view.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('.controls .tile').length");
             if(rendered!="7")throw new Exception("Control Center tiles: "+rendered);
             Post(new{kind="close"});
             await Task.Delay(300);
-            if(opened)throw new Exception("Dismiss failed");
+            if(opened || Height!=Px(barHeight))throw new Exception("Dismiss did not restore the bar height");
             if(testReservation){
                 if(WorkArea().Top!=originalWorkArea.Top+Px(34))throw new Exception("Incorrect work area while docked");
                 await TestAppearance();

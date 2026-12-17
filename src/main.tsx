@@ -210,7 +210,6 @@ function Alpine() {
   const system = useSystem(
     useCallback(
       (e) => {
-        if (e.kind === 'material') document.documentElement.dataset.material = e.message
         if (e.kind === 'tint')
           document.documentElement.style.setProperty(
             '--tint',
@@ -281,18 +280,9 @@ function Alpine() {
   useLayoutEffect(() => {
     send(
       'appearance',
-      [
-        height,
-        inset,
-        barPixels,
-        visibility,
-        Number(transparent),
-        revealDelay,
-        hideDelay,
-        Number(prefs.dark),
-      ].join(','),
+      [height, inset, barPixels, visibility, Number(transparent), revealDelay, hideDelay].join(','),
     )
-  }, [height, inset, barPixels, visibility, transparent, revealDelay, hideDelay, prefs.dark])
+  }, [height, inset, barPixels, visibility, transparent, revealDelay, hideDelay])
   useLayoutEffect(() => {
     const container = nav.current
     if (!container) return
@@ -687,7 +677,7 @@ function Alpine() {
         return (
           <>
             {heading('Alpine')}
-            <p>Windows menu bar · Version 1.3</p>
+            <p>Windows menu bar · Version 1.3.1</p>
             <p className="secondary">React, TypeScript & WebView2</p>
             <hr />
             {list([
