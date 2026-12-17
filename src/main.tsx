@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react'
 import { host, send, useSystem } from './system'
+import { Connectivity } from './connectivity'
 import { getMenus, type Menu, type Row } from './menus'
 import {
   AppDetails,
@@ -677,7 +678,7 @@ function Alpine() {
         return (
           <>
             {heading('Alpine')}
-            <p>Windows menu bar · Version 1.3.1</p>
+            <p>Windows menu bar · Version 1.4</p>
             <p className="secondary">React, TypeScript & WebView2</p>
             <hr />
             {list([
@@ -782,20 +783,10 @@ function Alpine() {
       case 'wifi':
       case 'bluetooth': {
         const label = panel === 'wifi' ? 'Wi-Fi' : 'Bluetooth'
-        const active = s[panel]
         return (
           <>
             {heading(label)}
-            {active !== null && (
-              <div className="setting">
-                <span className="truncate">
-                  {active ? (panel === 'wifi' && s.network) || 'On' : 'Off'}
-                </span>
-                <Switch label={label} checked={active} toggle={() => change(panel)} />
-              </div>
-            )}
-            <hr />
-            {list(menus[panel])}
+            <Connectivity radio={panel} {...props} />
           </>
         )
       }

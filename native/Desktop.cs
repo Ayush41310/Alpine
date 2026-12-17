@@ -120,6 +120,7 @@ static class Desktop {
 
     static readonly Dictionary<string,string> settings=new Dictionary<string,string>{
         {"settings",""},{"network","network"},{"bluetoothSettings","bluetooth"},{"wifiSettings","network-wifi"},
+        {"hotspotSettings","network-mobilehotspot"},{"locationSettings","privacy-location"},
         {"displaySettings","display"},{"power","powersleep"},{"shareSettings","crossdevice"},
         {"soundSettings","sound"},{"dateSettings","dateandtime"}
     };
@@ -153,6 +154,7 @@ static class Desktop {
         Process.Start(new ProcessStartInfo(path,args){UseShellExecute=true});
     }
     public static void Run(string command, string value) {
+        if(command=="networkPicker"){Start("ms-availablenetworks:");return;}
         if(settings.ContainsKey(command)){Start("ms-settings:"+settings[command]);return;}
         if(paths.ContainsKey(command)){Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),paths[command]);return;}
         if(command=="taskManager"){Start(Path.Combine(Environment.SystemDirectory,"Taskmgr.exe"));return;}

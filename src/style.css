@@ -75,10 +75,6 @@ nav {
   border-radius: 0 0 min(14px, var(--bar-inset)) min(14px, var(--bar-inset));
   backdrop-filter: blur(38px) saturate(142%);
   background: var(--sheen), var(--bar);
-  box-shadow:
-    inset 0 -1px var(--glint),
-    0 1px #19295720,
-    0 3px 18px #0a194513;
   letter-spacing: -0.012em;
   white-space: nowrap;
 }
@@ -510,6 +506,14 @@ p {
   background: #b9cbe9 var(--tint, none) center/cover;
   --bar: #edf4ff9c;
   --glass: #eef3ff96;
+}
+/* Windows clips the actual surface. A second CSS curve exposes the rectangular tint behind it. */
+.native nav {
+  border-radius: 0;
+  /* Cover the last physical pixel at fractional scaling. The native region
+     trims this bleed without changing the position of icons or menus. */
+  height: calc(var(--bar-height) + 1px);
+  padding-bottom: 1px;
 }
 .native.dark {
   --bar: #10141eb0;
@@ -955,4 +959,93 @@ p {
   .connection {
     gap: 6px;
   }
+}
+.panel.wifi,
+.panel.bluetooth {
+  width: 376px;
+  padding: 15px;
+}
+.radio-list {
+  padding: 4px 12px;
+}
+.radio-list + .radio-list {
+  margin-top: 8px;
+}
+.radio-list strong {
+  font-weight: 620;
+}
+.device-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 1px;
+  min-height: 40px;
+}
+.device-line > svg {
+  flex-shrink: 0;
+}
+.device-line + .device-line,
+.radio-list .row {
+  border-top: 1px solid var(--line);
+}
+.device-name {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+.radio-check {
+  color: var(--accent);
+}
+.quality {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  min-width: 33px;
+  text-align: right;
+}
+.discovery-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 4px 4px;
+}
+.discovery-heading h3,
+.radio-list h3 {
+  font-weight: 620;
+  font-size: 13px;
+  color: var(--sub);
+}
+.radio-list h3 {
+  padding: 7px 1px 0;
+}
+.discovery-heading button:hover {
+  background: var(--hover);
+}
+.discovery-items {
+  overflow: auto;
+  max-height: min(395px, 48vh);
+  border-radius: 18px;
+  scrollbar-width: thin;
+}
+.discovery-note {
+  font-size: 13px;
+  color: var(--sub);
+  padding: 10px 3px;
+  line-height: 1.5;
+}
+.radio-links {
+  margin-top: 8px;
+}
+.radio-list .row,
+.radio-links .row {
+  font-size: 13px;
+  min-height: 32px;
+}
+.radio-list .row {
+  color: var(--accent);
+  padding-inline: 3px;
+}
+.radio-list .row:hover,
+.radio-list .row:focus-visible {
+  color: #fff;
 }

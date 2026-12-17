@@ -98,6 +98,8 @@ export function getMenus(s: State, focus: boolean): Record<string, Menu> {
       ['About Alpine', 'about'],
     ],
     wifi: [
+      ['Connect to a Network…', 'networkPicker'],
+      ['Mobile Hotspot Settings…', 'hotspotSettings'],
       ['Wi-Fi Settings…', 'wifiSettings'],
       ['Network & Internet…', 'network'],
     ],

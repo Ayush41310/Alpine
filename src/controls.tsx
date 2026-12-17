@@ -177,11 +177,13 @@ export function Controls({ system, run, dark, focus }: ControlProps) {
         <button
           className={'bubble ' + (active ? 'connected' : 'offline')}
           title={
-            key === 'share' || active === null
-              ? label + ' settings'
-              : 'Turn ' + label + (active ? ' off' : ' on')
+            key === 'wifi'
+              ? 'Wi-Fi networks'
+              : key === 'bluetooth'
+                ? 'Bluetooth devices'
+                : 'Sharing settings'
           }
-          onClick={() => (key === 'share' ? run('shareSettings') : system.change(key))}
+          onClick={() => run(key === 'share' ? 'shareSettings' : key)}
         >
           <Icon size={19} strokeWidth={2.25} />
         </button>

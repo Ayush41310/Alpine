@@ -20,10 +20,17 @@ Target environment is Windows 11 x64 with .NET Framework 4.8 and Microsoft Edge 
 
 - Click the Windows logo for system tools, settings, and **Quit Alpine**. The blue mountain icon in the notification area also has a quit option.
 - Use **Ctrl + Alt + Space** or the magnifying glass to search Start menu shortcuts and menu commands. If another application owns that shortcut, use the magnifying glass.
-- Click the switch icon near the clock for Control Center. Click a radio icon to toggle it or the label to reach settings. The speaker inside the sound slider mutes and unmutes playback.
+- Click the switch icon near the clock for Control Center. Select Wi-Fi or Bluetooth to see connections and radio switches. The speaker inside the sound slider mutes and unmutes playback.
 - Choose **Window** to switch, minimize, restore, or snap windows. **Go** opens folders in Explorer.
 - Use **Menu Bar Settings** to select icons, clock format, the light or dark bar, and optional sign-in launch. Leave the app in its permanent location before enabling sign-in launch.
 - Press **Esc** or click outside a panel to close it. Use the arrows to navigate menus.
+
+## Wi-Fi and Bluetooth
+
+- [Wi-Fi](Wi-Fi.png) shows the connected network first, followed by available networks with signal strength, security, and saved status. **Connect to a network** opens the Windows network picker. If Windows blocks discovery, the panel links to location access settings.
+- In Wi-Fi, use the **Mobile hotspot** switch to start or stop sharing. Click its label for Windows hotspot settings. If Windows does not expose direct controls, use the settings link.
+- [Bluetooth](Bluetooth.png) groups devices into Connected, Paired, and Nearby. For a new accessory, enable pairing mode and select **Pair or manage devices**. To pin the Bluetooth icon, turn on **Bluetooth** in Menu Bar Settings.
+- Discovery runs locally while the corresponding panel is open. Refresh restarts discovery. The lists depend on Windows permissions, hardware, and which devices are discoverable. Names are not saved to preferences.
 
 ## Customize the bar
 
@@ -85,5 +92,7 @@ The Playwright suite uses installed Microsoft Edge. To test a desktop build, run
 $test = Start-Process .\release\Alpine.exe -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru -Wait
 $test.ExitCode
 ```
+
+Use `--radio-test` to check Wi-Fi and Bluetooth discovery. It opens the panels in an isolated WebView2 test profile, reports counts without printing names, and leaves radio and hotspot settings unchanged.
 
 An exit code of zero indicates success. Replace `--smoke-test` with `--appbar-test` to exercise resizing, auto-hide and desktop visibility using a temporary test window. The test supplies pointer coordinates to the native visibility logic without moving your mouse. It checks the actual screen color and mouse target below the bar and beside an open menu, then verifies that Windows restores the original work area. The test uses a separate WebView2 profile.

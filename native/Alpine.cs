@@ -62,6 +62,7 @@ sealed partial class Alpine : Form {
         };
         pulse.Tick+=(sender,e)=>{
             Desktop.Track();
+            PollDiscovery();
             if(mode=="desktop" || mode=="maximized")UpdateVisibility();
             if(lastApp!=Desktop.App){ lastApp=Desktop.App;Post(new{kind="status",app=lastApp}); }
             if(++counter%5==0)RefreshStatus();
@@ -75,10 +76,27 @@ sealed partial class Alpine : Form {
         get{var cp=base.CreateParams;cp.ExStyle|=0x80;return cp;}
     }
 
+    Region BarRegion(int height){
+        int left=Px(inset),right=barWidth>0?Math.Min(Width,Px(inset+barWidth)):Width;
+        int radius=Math.Min(Px(Math.Min(inset,14)),height/2);
+        var bounds=Rectangle.FromLTRB(left,slideOffset,right,height);
+        if(radius==0)return new Region(bounds);
+        // Match the two rounded bottom corners, including the hit-test area.
+        using(var path=new GraphicsPath()){
+            int diameter=2*radius;
+            path.AddLine(left,0,right,0);
+            path.AddArc(right-diameter,height-diameter,diameter,diameter,0,90);
+            path.AddArc(left,height-diameter,diameter,diameter,90,90);
+            path.CloseFigure();
+            var shape=new Region(path);
+            shape.Intersect(bounds);
+            return shape;
+        }
+    }
     void Clip(int[] rect){
         flyout=rect;
         int hostHeight=Px(barHeight);
-        var region=new Region(new Rectangle(Px(inset),slideOffset,barWidth>0?Px(barWidth):Width,Math.Max(0,Px(barHeight)-slideOffset)));
+        var region=BarRegion(hostHeight);
         opened=rect!=null && rect[2]>0 && rect[3]>0;
         if(opened){
             int x=Px(rect[0]),y=Px(rect[1]),w=Px(rect[2]),h=Px(rect[3]);
@@ -216,6 +234,8 @@ sealed partial class Alpine : Form {
                     if(smoke)await SmokeTest();
                     return;
                 case "appearance":ApplyAppearance(value);return;
+                case "discover":SetDiscovery(value);return;
+                case "hotspot":await ChangeHotspot(value=="on");return;
                 case "bounds":
                     var rect=value.Split(',').Select(int.Parse).ToArray();
                     if((rect.Length!=4 && rect.Length!=5)||rect.Any(v=>v<0||v>32768))return;
@@ -279,6 +299,7 @@ sealed partial class Alpine : Form {
             Post(new{kind="close"});
             await Task.Delay(300);
             if(opened || Height!=Px(barHeight))throw new Exception("Dismiss did not restore the bar height");
+            if(Environment.GetCommandLineArgs().Contains("--radio-test"))await TestConnectivity();
             if(testReservation){
                 if(WorkArea().Top!=originalWorkArea.Top+Px(34))throw new Exception("Incorrect work area while docked");
                 await TestAppearance();
@@ -300,13 +321,14 @@ sealed partial class Alpine : Form {
     }
     protected override void OnFormClosing(FormClosingEventArgs e){
         ready=false;pulse.Stop();brightnessDelay.Stop();edgeTimer.Dispose();
+        SetDiscovery("");
         if(hotkey)UnregisterHotKey(Handle,1);
         tray.Visible=false;tray.Dispose();
         if(!reservation.IsDisposed)reservation.Close();
         base.OnFormClosing(e);
     }
     [STAThread] static void Main(string[] args){
-        bool smoke=args.Contains("--smoke-test") || args.Contains("--appbar-test");
+        bool smoke=args.Contains("--smoke-test") || args.Contains("--appbar-test") || args.Contains("--radio-test");
         using(var single=new System.Threading.Mutex(true,@"Local\Alpine.MenuBar"+(smoke?".test":""),out created)){
             if(!created)return;
             SetProcessDpiAwarenessContext(new IntPtr(-4));

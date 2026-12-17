@@ -4,6 +4,14 @@ export interface Item {
   id: number
   name: string
 }
+export type Network = {
+  name: string
+  signal: number
+  secure: boolean
+  connected: boolean
+  saved: boolean
+}
+export type Peripheral = { name: string; connected: boolean; paired: boolean }
 export interface State {
   app: string
   windows: Item[]
@@ -13,6 +21,15 @@ export interface State {
   wifi: boolean | null
   network: string
   bluetooth: boolean | null
+  networks: Network[]
+  peripherals: Peripheral[]
+  wifiScanning: boolean
+  btScanning: boolean
+  wifiIssue: string
+  btIssue: string
+  hotspot: boolean | null
+  hotspotBusy: boolean
+  clients: number
   volume: number
   mute: boolean
   brightness: number
@@ -43,6 +60,15 @@ const initial: State = {
   wifi: null,
   network: '',
   bluetooth: null,
+  networks: [],
+  peripherals: [],
+  wifiScanning: false,
+  btScanning: false,
+  wifiIssue: '',
+  btIssue: '',
+  hotspot: null,
+  hotspotBusy: false,
+  clients: 0,
   volume: -1,
   mute: false,
   brightness: -1,
@@ -102,6 +128,20 @@ const preview: State = {
   battery: 86,
   wifi: true,
   network: 'Home Wi-Fi',
+  hotspot: false,
+  networks: [
+    { name: 'Home Wi-Fi', signal: 96, secure: true, connected: true, saved: true },
+    { name: 'Studio 5G', signal: 84, secure: true, connected: false, saved: true },
+    { name: 'Guest Wi-Fi', signal: 63, secure: false, connected: false, saved: false },
+    { name: 'North Loft', signal: 42, secure: true, connected: false, saved: false },
+  ],
+  peripherals: [
+    { name: 'Studio Headphones', connected: true, paired: true },
+    { name: 'Bluetooth Mouse', connected: true, paired: true },
+    { name: 'Wireless Keyboard', connected: false, paired: true },
+    { name: 'Living Room Speaker', connected: false, paired: false },
+    { name: 'Pixel Buds', connected: false, paired: false },
+  ],
   bluetooth: true,
   volume: 48,
   brightness: 76,
@@ -125,6 +165,15 @@ export function useSystem(onEvent: (e: Message) => void) {
   function change(action: string, value?: number) {
     const next = { ...state }
     switch (action) {
+      case 'hotspot':
+        if (next.hotspot === null || next.hotspotBusy) return
+        if (host) {
+          set((s) => ({ ...s, hotspotBusy: true }))
+          send('hotspot', next.hotspot ? 'off' : 'on')
+          return
+        }
+        next.hotspot = !next.hotspot
+        break
       case 'wifi':
       case 'bluetooth':
         if (next[action] === null) {

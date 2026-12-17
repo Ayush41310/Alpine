@@ -10,7 +10,7 @@ using Windows.Storage.Streams;
 
 class Devices {
     // Adapt the inbox Windows Runtime metadata to .NET Framework tasks.
-    static Task<T> Await<T>(IAsyncOperation<T> operation) {
+    internal static Task<T> Await<T>(IAsyncOperation<T> operation) {
         var task = new TaskCompletionSource<T>();
         operation.Completed = (op,status) => {
             try { task.SetResult(op.GetResults()); }
@@ -27,8 +27,9 @@ class Devices {
     string lastTrack = "";
     public async Task Refresh() {
         try {
-            var profile = NetworkInformation.GetInternetConnectionProfile();
-            Network = profile != null && profile.IsWlanConnectionProfile ? profile.ProfileName : "";
+            var profile = NetworkInformation.GetConnectionProfiles().FirstOrDefault(p=>p.IsWlanConnectionProfile &&
+                p.GetNetworkConnectivityLevel()!=NetworkConnectivityLevel.None);
+            Network = profile==null ? "" : profile.WlanConnectionProfileDetails.GetConnectedSsid()??profile.ProfileName;
         } catch { Network = ""; }
         try {
             var radios = await Await(Radio.GetRadiosAsync());

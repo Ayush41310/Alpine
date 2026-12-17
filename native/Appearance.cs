@@ -61,8 +61,8 @@ sealed partial class Alpine {
 
     // Check the actual composite and mouse target. Region.IsVisible alone cannot
     // detect a system backdrop that has leaked beyond the requested region.
-    void CheckDesktop(Form under){
-        var point=new Point(under.Left+under.Width/2,under.Top+Px(96));
+    void CheckDesktop(Form under,int y=96){
+        var point=new Point(under.Left+under.Width/2,under.Top+Px(y));
         if(WindowFromPoint(point)!=under.Handle)throw new Exception("Alpine intercepted input outside its UI");
         using(var pixel=new Bitmap(1,1)){
             using(var g=Graphics.FromImage(pixel))g.CopyFromScreen(point,Point.Empty,pixel.Size);
@@ -81,7 +81,9 @@ sealed partial class Alpine {
         if(WorkArea().Top!=originalWorkArea.Top+Px(52))throw new Exception("Work area did not resize");
         ApplyAppearance("42,50,"+(span-100)+",desktop,0");
         await Task.Delay(300);
-        if(WorkArea()!=originalWorkArea || Region.IsVisible(1,2) || !Region.IsVisible(Px(55),Px(40)))throw new Exception("Undocked geometry failed");
+        if(WorkArea()!=originalWorkArea || Region.IsVisible(1,2) || !Region.IsVisible(Px(65),Px(40)))throw new Exception("Undocked geometry failed");
+        if(Region.IsVisible(Px(51),Px(41)) || Region.IsVisible(Px(span-51),Px(41)) ||
+           !Region.IsVisible(Px(51),Px(1))) throw new Exception("Rounded bar cutout failed");
         using(var under=new Form()){
             under.FormBorderStyle=FormBorderStyle.None;
             under.StartPosition=FormStartPosition.Manual;
@@ -105,6 +107,13 @@ sealed partial class Alpine {
             under.BackColor=Color.FromArgb(225,119,45);
             await Task.Delay(250);
             CheckDesktop(under);
+            under.Left=screen.Left+Px(51)-under.Width/2;
+            await Task.Delay(200);
+            CheckDesktop(under,41);
+            under.Left=screen.Left+Px(span-51)-under.Width/2;
+            await Task.Delay(200);
+            CheckDesktop(under,41);
+            Console.WriteLine("Both reduced-width corners expose the window underneath.");
             // Move the test patch next to the open menu, within the host's
             // bounding box but outside both the menu and the bar.
             under.Left=screen.Left+Px(12);
