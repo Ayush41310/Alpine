@@ -27,7 +27,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react'
-import { host, send, useSystem } from './system'
+import { host, send, tooltip, useSystem } from './system'
 import { Connectivity } from './connectivity'
 import { getMenus, type Menu, type Row } from './menus'
 import {
@@ -38,6 +38,7 @@ import {
   Media,
   Slider,
   SoundIcon,
+  SoundPanel,
   Switch,
 } from './controls'
 import {
@@ -395,7 +396,7 @@ function Alpine() {
       if (
         e.target instanceof HTMLSelectElement ||
         panel === 'layout' ||
-        (e.target instanceof HTMLInputElement && ['range', 'number'].includes(e.target.type))
+        (e.target instanceof HTMLInputElement && ['range', 'number', 'password'].includes(e.target.type))
       )
         return
       const items = [...pop.current.querySelectorAll<HTMLButtonElement>('.row')]
@@ -468,10 +469,11 @@ function Alpine() {
           .flat()
           .find((r) => r?.[1] === action)?.[0] ||
         (
-          { soundSettings: 'Sound settings', dateSettings: 'Date & time settings' } as Record<
-            string,
-            string
-          >
+          {
+            soundSettings: 'Sound settings',
+            mixer: 'Volume mixer',
+            dateSettings: 'Date & time settings',
+          } as Record<string, string>
         )[action] ||
         'Windows control'
       setMessage(
@@ -576,6 +578,7 @@ function Alpine() {
         key={id}
         type="button"
         data-id={id}
+        title={tooltip(s, id)}
         draggable={panel === 'layout' && id !== 'more'}
         onDragStart={(e) => {
           if (panel !== 'layout' || id === 'more') {
@@ -660,7 +663,7 @@ function Alpine() {
       case 'controls':
         return <Controls {...props} dark={prefs.dark} focus={focus} />
       case 'sound':
-        return <Slider {...props} sound />
+        return <SoundPanel {...props} />
       case 'music':
         return <Media system={system} />
       case 'calendar':
@@ -678,7 +681,7 @@ function Alpine() {
         return (
           <>
             {heading('Alpine')}
-            <p>Windows menu bar · Version 1.4</p>
+            <p>Windows menu bar · Version 1.5</p>
             <p className="secondary">React, TypeScript & WebView2</p>
             <hr />
             {list([

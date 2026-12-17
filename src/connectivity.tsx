@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef, type ReactNode } from 'react'
 import {
   Bluetooth,
   BluetoothConnected,
@@ -13,11 +13,107 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { Switch, type Props } from './controls'
-import { send, host, type State } from './system'
+import { send, host, type Network, type Peripheral } from './system'
 
 type Kind = 'wifi' | 'bluetooth'
 
-function WifiList({ s, run }: { s: State; run: Props['run'] }) {
+type ListProps = Props & { selected: string; select: (id: string) => void }
+
+function Choice({
+  item,
+  children,
+  selected,
+  select,
+  system,
+  run,
+}: ListProps & {
+  item: Network | Peripheral
+  children: ReactNode
+}) {
+  const s = system.state
+  const wifi = 'secure' in item
+  const windows = wifi && item.windowsOnly
+  const password = wifi && item.secure && !item.saved && !windows
+  const active = selected === item.id || s.joining === item.id
+  const busy = s.joining === item.id
+  const details = useRef<HTMLFormElement>(null)
+  const secret = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!active) return
+    details.current?.scrollIntoView({ block: 'nearest' })
+    if (!busy) secret.current?.focus({ preventScroll: true })
+  }, [active, busy])
+  return (
+    <div className="choice">
+      <button
+        className="device-line"
+        aria-expanded={active}
+        aria-label={item.name}
+        disabled={!!s.joining || (!wifi && s.bluetooth === false)}
+        onClick={() => {
+          system.clearJoinIssue()
+          select(active ? '' : item.id)
+        }}
+      >
+        {children}
+        <ChevronRight size={14} className="disclosure" />
+      </button>
+      {active && (
+        <form
+          className="join"
+          ref={details}
+          autoComplete="off"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (s.joining) return
+            if (windows) {
+              run('networkPicker')
+              return
+            }
+            system.join(wifi ? 'wifi' : 'bluetooth', item.id, secret.current?.value ?? '')
+            if (secret.current) secret.current.value = ''
+          }}
+        >
+          {password && (
+            <input
+              ref={secret}
+              type="password"
+              placeholder="Network password"
+              required
+              minLength={8}
+              maxLength={64}
+              autoComplete="new-password"
+              aria-label="Network password"
+              disabled={busy}
+            />
+          )}
+          <span className="secondary text-xs flex-1">
+            {windows
+              ? 'Finish setup in Windows'
+              : wifi
+                ? item.saved
+                  ? 'Saved network'
+                  : item.secure
+                    ? ''
+                    : 'Open network'
+                : item.paired
+                  ? 'Paired device'
+                  : 'Confirm pairing in Windows'}
+          </span>
+          <button type="submit" disabled={!!s.joining}>
+            {busy ? 'Connecting…' : 'Connect'}
+          </button>
+        </form>
+      )}
+    </div>
+  )
+}
+
+function WifiList(props: ListProps) {
+  const {
+    system: { state: s },
+    run,
+  } = props
   const connected = s.networks.filter((n) => n.connected)
   const name = connected.length ? connected.map((n) => n.name).join(', ') : s.network
   const networks = s.networks.filter((n) => !n.connected && (connected.length > 0 || n.name !== name))
@@ -43,7 +139,7 @@ function WifiList({ s, run }: { s: State; run: Props['run'] }) {
         {networks.map((n) => {
           const Icon = n.signal > 70 ? Wifi : n.signal > 40 ? WifiHigh : WifiLow
           return (
-            <div key={n.name + String(n.secure)} className="device-line">
+            <Choice key={n.id} item={n} {...props}>
               <Icon size={18} />
               <span className="device-name flex-1">{n.name}</span>
               {n.saved && <span className="secondary text-xs">Saved</span>}
@@ -55,7 +151,7 @@ function WifiList({ s, run }: { s: State; run: Props['run'] }) {
               <span className="quality secondary" title="Signal strength">
                 {n.signal}%
               </span>
-            </div>
+            </Choice>
           )
         })}
         {!!s.wifiIssue && (
@@ -88,7 +184,8 @@ function WifiList({ s, run }: { s: State; run: Props['run'] }) {
   )
 }
 
-function BluetoothList({ s }: { s: State }) {
+function BluetoothList(props: ListProps) {
+  const s = props.system.state
   const devices =
     s.bluetooth === false
       ? s.peripherals.filter((d) => d.paired).map((d) => ({ ...d, connected: false }))
@@ -105,17 +202,20 @@ function BluetoothList({ s }: { s: State }) {
           items.length > 0 && (
             <section key={title} className="tile radio-list" aria-label={title}>
               <h3>{title}</h3>
-              {items.map((d, i) => (
-                <div className="device-line" key={i}>
-                  {d.connected ? (
+              {items.map((d) =>
+                d.connected ? (
+                  <div className="device-line" key={d.id}>
                     <BluetoothConnected className="radio-check" size={18} />
-                  ) : (
+                    <span className="device-name flex-1">{d.name}</span>
+                    <Check size={17} aria-label="Connected" className="radio-check" />
+                  </div>
+                ) : (
+                  <Choice key={d.id} item={d} {...props}>
                     <Bluetooth size={18} />
-                  )}
-                  <span className="device-name flex-1">{d.name}</span>
-                  {d.connected && <Check size={17} aria-label="Connected" className="radio-check" />}
-                </div>
-              ))}
+                    <span className="device-name flex-1">{d.name}</span>
+                  </Choice>
+                ),
+              )}
             </section>
           ),
       )}
@@ -145,6 +245,12 @@ export function Connectivity({ radio, system, run }: Props & { radio: Kind }) {
   const on = s[radio]
   const busy = wifi ? s.wifiScanning : s.btScanning
   const Icon = wifi ? (on === false ? WifiOff : Wifi) : Bluetooth
+  const [selected, select] = useState('')
+  const props = { system, run, selected, select }
+  useEffect(() => {
+    if (on === false || [...s.networks, ...s.peripherals].some((n) => n.id === selected && n.connected))
+      select('')
+  }, [on, selected, s.networks, s.peripherals])
   const [previewScan, setPreviewScan] = useState(false)
 
   useEffect(() => {
@@ -203,13 +309,23 @@ export function Connectivity({ radio, system, run }: Props & { radio: Kind }) {
               className="icon"
               aria-label={'Refresh ' + (wifi ? 'networks' : 'devices')}
               title="Refresh"
-              onClick={() => (host ? send('discover', radio) : setPreviewScan(true))}
+              disabled={!!s.joining}
+              onClick={() => {
+                system.clearJoinIssue()
+                if (host) send('discover', radio)
+                else setPreviewScan(true)
+              }}
             >
               <RefreshCw className={busy || previewScan ? 'animate-spin' : ''} size={15} />
             </button>
           </div>
+          {s.joinRadio === radio && s.joinIssue && (
+            <div role="alert" className="discovery-note join-error">
+              {s.joinIssue}
+            </div>
+          )}
           <div className="discovery-items" aria-live="polite">
-            {wifi ? <WifiList s={s} run={run} /> : <BluetoothList s={s} />}
+            {wifi ? <WifiList {...props} /> : <BluetoothList {...props} />}
           </div>
         </>
       )}

@@ -122,7 +122,7 @@ static class Desktop {
         {"settings",""},{"network","network"},{"bluetoothSettings","bluetooth"},{"wifiSettings","network-wifi"},
         {"hotspotSettings","network-mobilehotspot"},{"locationSettings","privacy-location"},
         {"displaySettings","display"},{"power","powersleep"},{"shareSettings","crossdevice"},
-        {"soundSettings","sound"},{"dateSettings","dateandtime"}
+        {"soundSettings","sound"},{"mixer","apps-volume"},{"dateSettings","dateandtime"}
     };
     static readonly Dictionary<string,string> paths=new Dictionary<string,string>{
         {"explorer","shell:MyComputerFolder"},{"home","shell:Profile"},{"downloads","shell:Downloads"},

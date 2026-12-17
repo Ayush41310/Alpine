@@ -1049,3 +1049,62 @@ p {
 .radio-list .row:focus-visible {
   color: #fff;
 }
+.output {
+  margin-top: 6px;
+}
+.choice + .choice,
+.device-line + .choice {
+  border-top: 1px solid var(--line);
+}
+.choice .device-line {
+  width: calc(100% + 14px);
+  margin-inline: -7px;
+  padding-inline: 8px;
+  gap: 8px;
+  border-radius: 10px;
+  text-align: left;
+}
+.choice button:disabled {
+  opacity: 0.65;
+}
+.choice .device-line:enabled:hover,
+.choice [aria-expanded='true'] {
+  background: var(--hover);
+}
+.disclosure {
+  color: var(--sub);
+}
+[aria-expanded='true'] > .disclosure {
+  transform: rotate(90deg);
+}
+.join {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 1px 10px;
+}
+.join input {
+  background: var(--face);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 9px;
+  min-width: 0;
+  flex: 1 1 auto;
+  outline-color: var(--accent);
+  user-select: text;
+}
+.join button {
+  border-radius: 9px;
+  background: #0665d9;
+  color: white;
+  padding: 7px 15px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.join button:enabled:hover {
+  background: #0053bb;
+}
+.join-error {
+  padding-top: 0;
+  color: var(--text);
+}

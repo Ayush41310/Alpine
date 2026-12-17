@@ -5,13 +5,15 @@ export interface Item {
   name: string
 }
 export type Network = {
+  id: string
+  windowsOnly?: boolean
   name: string
   signal: number
   secure: boolean
   connected: boolean
   saved: boolean
 }
-export type Peripheral = { name: string; connected: boolean; paired: boolean }
+export type Peripheral = { id: string; name: string; connected: boolean; paired: boolean }
 export interface State {
   app: string
   windows: Item[]
@@ -21,6 +23,12 @@ export interface State {
   wifi: boolean | null
   network: string
   bluetooth: boolean | null
+  bluetoothNames: string
+  output: string
+  headphones: boolean
+  joining: string
+  joinIssue: string
+  joinRadio: string
   networks: Network[]
   peripherals: Peripheral[]
   wifiScanning: boolean
@@ -60,6 +68,12 @@ const initial: State = {
   wifi: null,
   network: '',
   bluetooth: null,
+  bluetoothNames: '',
+  output: '',
+  headphones: false,
+  joining: '',
+  joinIssue: '',
+  joinRadio: '',
   networks: [],
   peripherals: [],
   wifiScanning: false,
@@ -128,25 +142,43 @@ const preview: State = {
   battery: 86,
   wifi: true,
   network: 'Home Wi-Fi',
+  output: 'Headphones (Studio Headphones)',
+  headphones: true,
+  bluetoothNames: 'Studio Headphones, Bluetooth Mouse',
   hotspot: false,
   networks: [
-    { name: 'Home Wi-Fi', signal: 96, secure: true, connected: true, saved: true },
-    { name: 'Studio 5G', signal: 84, secure: true, connected: false, saved: true },
-    { name: 'Guest Wi-Fi', signal: 63, secure: false, connected: false, saved: false },
-    { name: 'North Loft', signal: 42, secure: true, connected: false, saved: false },
+    { id: 'Home Wi-Fi', name: 'Home Wi-Fi', signal: 96, secure: true, connected: true, saved: true },
+    { id: 'Studio 5G', name: 'Studio 5G', signal: 84, secure: true, connected: false, saved: true },
+    {
+      id: 'Guest Wi-Fi',
+      name: 'Guest Wi-Fi',
+      signal: 63,
+      secure: false,
+      connected: false,
+      saved: false,
+    },
+    { id: 'North Loft', name: 'North Loft', signal: 42, secure: true, connected: false, saved: false },
   ],
   peripherals: [
-    { name: 'Studio Headphones', connected: true, paired: true },
-    { name: 'Bluetooth Mouse', connected: true, paired: true },
-    { name: 'Wireless Keyboard', connected: false, paired: true },
-    { name: 'Living Room Speaker', connected: false, paired: false },
-    { name: 'Pixel Buds', connected: false, paired: false },
+    { id: 'Studio Headphones', name: 'Studio Headphones', connected: true, paired: true },
+    { id: 'Bluetooth Mouse', name: 'Bluetooth Mouse', connected: true, paired: true },
+    { id: 'Wireless Keyboard', name: 'Wireless Keyboard', connected: false, paired: true },
+    { id: 'Living Room Speaker', name: 'Living Room Speaker', connected: false, paired: false },
+    { id: 'Pixel Buds', name: 'Pixel Buds', connected: false, paired: false },
   ],
   bluetooth: true,
   volume: 48,
   brightness: 76,
   title: tracks[0][0],
   artist: tracks[0][1],
+}
+
+export function tooltip(s: State, id: string) {
+  if (id === 'sound') return s.output ? s.output + ' · ' + (s.mute ? 'Muted' : s.volume + '%') : 'Sound'
+  if (id !== 'wifi' && id !== 'bluetooth') return undefined
+  const name = id === 'wifi' ? s.network : s.bluetoothNames
+  const label = id === 'wifi' ? 'Wi-Fi' : 'Bluetooth'
+  return label + ' · ' + (s[id] === false ? 'Off' : name || 'Not connected')
 }
 
 export function useSystem(onEvent: (e: Message) => void) {
@@ -212,6 +244,34 @@ export function useSystem(onEvent: (e: Message) => void) {
     else if (['play', 'previous', 'next'].includes(action)) soundtrack(next)
     else if (gain) gain.gain.value = next.mute ? 0 : next.volume * 0.0015
   }
-  return { state, change }
+  function join(radio: 'wifi' | 'bluetooth', id: string, password: string) {
+    if (state.joining) return
+    if (host) {
+      set((s) => ({ ...s, joining: id, joinIssue: '', joinRadio: radio }))
+      send('join', JSON.stringify({ radio, id, password }))
+      return
+    }
+    set((s) => {
+      if (radio === 'wifi') {
+        const networks = s.networks.map((n) => ({ ...n, connected: n.id === id }))
+        return { ...s, networks, network: networks.find((n) => n.connected)?.name ?? '' }
+      }
+      const peripherals = s.peripherals.map((d) =>
+        d.id === id ? { ...d, paired: true, connected: true } : d,
+      )
+      return {
+        ...s,
+        peripherals,
+        bluetoothNames: peripherals
+          .filter((d) => d.connected)
+          .map((d) => d.name)
+          .join(', '),
+      }
+    })
+  }
+  function clearJoinIssue() {
+    if (state.joinIssue) set((s) => ({ ...s, joinIssue: '' }))
+  }
+  return { state, change, join, clearJoinIssue }
 }
 export type System = ReturnType<typeof useSystem>

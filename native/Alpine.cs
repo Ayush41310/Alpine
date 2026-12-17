@@ -21,7 +21,6 @@ sealed partial class Alpine : Form {
     readonly Reservation reservation=new Reservation();
     readonly WebView2 view=new WebView2();
     readonly Timer pulse=new Timer{Interval=400};
-    readonly Timer brightnessDelay=new Timer{Interval=100};
     readonly NotifyIcon tray=new NotifyIcon();
     readonly JavaScriptSerializer json=new JavaScriptSerializer();
     readonly Devices devices=new Devices();
@@ -29,7 +28,7 @@ sealed partial class Alpine : Form {
     readonly bool testReservation;
     Rectangle originalWorkArea;
     bool ready,opened,refreshing,writing,hotkey;
-    int counter,desired=-1;
+    int counter,desired=-1,brightnessRevision;
     string lastStatus="",lastApp="";
     float scale;
     int Px(int n){return (int)Math.Ceiling(n*scale);}
@@ -67,7 +66,6 @@ sealed partial class Alpine : Form {
             if(lastApp!=Desktop.App){ lastApp=Desktop.App;Post(new{kind="status",app=lastApp}); }
             if(++counter%5==0)RefreshStatus();
         };
-        brightnessDelay.Tick+=WriteBrightness;
         edgeTimer.Tick+=PollEdge;
         Deactivate+=(sender,e)=>{if(opened && !smoke){Clip(null);Post(new{kind="close"});}};
     }
@@ -149,6 +147,8 @@ sealed partial class Alpine : Form {
             core.Settings.IsZoomControlEnabled=false;
             core.Settings.IsPinchZoomEnabled=false;
             core.Settings.IsStatusBarEnabled=false;
+            core.Settings.IsPasswordAutosaveEnabled=false;
+            core.Settings.IsGeneralAutofillEnabled=false;
             core.NewWindowRequested+=(sender,args)=>args.Handled=true;
             core.NavigationStarting+=(sender,args)=>args.Cancel=args.Uri!=Origin+"index.html";
             core.SetVirtualHostNameToFolderMapping("alpine.example",Path.Combine(Application.StartupPath,"ui"),CoreWebView2HostResourceAccessKind.Deny);
@@ -185,14 +185,18 @@ sealed partial class Alpine : Form {
         refreshing=true;
         try {
             Audio.Update();
-            if(counter%25==0 && !writing && desired<0)
-                devices.Brightness=await Task.Run(()=>Devices.GetBrightness());
+            if(counter%25==0 && !writing){
+                int revision=brightnessRevision;
+                int current=await Task.Run(()=>Devices.GetBrightness());
+                if(revision==brightnessRevision)devices.Brightness=current;
+            }
             await devices.Refresh();
             if(!ready)return;
             var battery=SystemInformation.PowerStatus;
             float pct=battery.BatteryLifePercent;
             string data=json.Serialize(new{
-                kind="status",volume=Audio.Level,mute=Audio.Muted,brightness=devices.Brightness,
+                kind="status",volume=Audio.Level,mute=Audio.Muted,output=Audio.Name,headphones=Audio.Headphones,
+                brightness=devices.Brightness,
                 battery=battery.BatteryChargeStatus.HasFlag(BatteryChargeStatus.NoSystemBattery)||pct>1?-1:(int)Math.Round(pct*100),
                 charging=battery.PowerLineStatus==PowerLineStatus.Online, wifi=Devices.IsOn(devices.Wifi),
                 network=devices.Network,bluetooth=Devices.IsOn(devices.Bluetooth),
@@ -202,16 +206,21 @@ sealed partial class Alpine : Form {
         } catch(Exception ex){if(smoke)Fail(ex.Message);}
         finally{refreshing=false;}
     }
-    async void WriteBrightness(object sender,EventArgs args){
+    // Start immediately. Keep only the most recent drag position while WMI is busy.
+    async void WriteBrightness(int level){
+        brightnessRevision++;
+        desired=devices.Brightness=level;
         if(writing)return;
-        brightnessDelay.Stop();
         writing=true;
-        int value=desired;desired=-1;
         try {
-            if(!await Task.Run(()=>Devices.SetBrightness(value)))throw new InvalidOperationException();
-            devices.Brightness=value;
+            while(desired>=0){
+                int value=desired;
+                desired=-1;
+                if(!await Task.Run(()=>devices.SetBrightness(value)))throw new InvalidOperationException();
+            }
         } catch {
-            devices.Brightness=-1;
+            desired=devices.Brightness=-1;
+            Post(new{kind="status",brightness=-1});
             Post(new{kind="error",message="This display does not support direct brightness changes. Use the display settings instead."});
         } finally{writing=false;}
     }
@@ -223,6 +232,7 @@ sealed partial class Alpine : Form {
             switch(cmd) {
                 case "ready":
                     ready=true;
+                    if(connectedDevices==null)connectedDevices=new Nearby(true);
                     UpdateVisibility();
                     Post(new{kind="status",app=Desktop.App,windows=Desktop.Windows()});
                     RefreshStatus();
@@ -235,6 +245,7 @@ sealed partial class Alpine : Form {
                     return;
                 case "appearance":ApplyAppearance(value);return;
                 case "discover":SetDiscovery(value);return;
+                case "join":await Join(value);return;
                 case "hotspot":await ChangeHotspot(value=="on");return;
                 case "bounds":
                     var rect=value.Split(',').Select(int.Parse).ToArray();
@@ -246,8 +257,7 @@ sealed partial class Alpine : Form {
                 case "volume": Audio.Update(Math.Max(0,Math.Min(100,int.Parse(value))));return;
                 case "mute": Audio.Update(-1,true);break;
                 case "brightness":
-                    desired=Math.Max(0,Math.Min(100,int.Parse(value)));
-                    brightnessDelay.Stop();brightnessDelay.Start();return;
+                    WriteBrightness(Math.Max(0,Math.Min(100,int.Parse(value))));return;
                 case "bluetooth":case "wifi":
                     if(!await devices.ToggleRadio(cmd))Desktop.Run(cmd+"Settings","");
                     break;
@@ -320,7 +330,8 @@ sealed partial class Alpine : Form {
         if((m.Msg==0x02E0 || m.Msg==0x007E) && ready)BeginInvoke((Action)LayoutBar);
     }
     protected override void OnFormClosing(FormClosingEventArgs e){
-        ready=false;pulse.Stop();brightnessDelay.Stop();edgeTimer.Dispose();
+        ready=false;pulse.Stop();edgeTimer.Dispose();
+        if(connectedDevices!=null)connectedDevices.Dispose();
         SetDiscovery("");
         if(hotkey)UnregisterHotKey(Handle,1);
         tray.Visible=false;tray.Dispose();

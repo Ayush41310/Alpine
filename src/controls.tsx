@@ -5,6 +5,9 @@ import {
   Eclipse,
   Moon,
   Music2,
+  Headphones,
+  Speaker,
+  SlidersHorizontal,
   Pause,
   Play,
   Radio,
@@ -19,7 +22,7 @@ import {
   WifiOff,
   type LucideIcon,
 } from 'lucide-react'
-import { host, type System } from './system'
+import { host, tooltip, type System } from './system'
 
 export function Switch({
   label,
@@ -127,6 +130,46 @@ export function Slider({ system, run, sound = false }: Props & { sound?: boolean
   )
 }
 
+export function SoundPanel(props: Props) {
+  const {
+    system: { state: s },
+    run,
+  } = props
+  const Icon = s.headphones ? Headphones : Speaker
+  return (
+    <>
+      <Slider {...props} sound />
+      <section className="tile radio-list output" aria-label="Sound output">
+        <button
+          className="device-line w-full text-left"
+          onClick={() => run('soundSettings')}
+          title="Choose output in Windows"
+        >
+          <span className={'bubble ' + (s.output ? 'connected' : 'offline')}>
+            <Icon size={18} />
+          </span>
+          <span className="flex-1 min-w-0">
+            <strong className="device-name">
+              {s.output || (s.volume < 0 ? 'No output device' : 'System audio')}
+            </strong>
+            <span className="secondary text-xs">
+              {s.volume < 0 ? 'Sound settings' : 'Default output'}
+            </span>
+          </span>
+          <ChevronRight size={15} />
+        </button>
+        <button className="row" onClick={() => run('mixer')}>
+          <span className="flex items-center gap-2">
+            <SlidersHorizontal size={15} />
+            Volume mixer…
+          </span>
+          <ChevronRight size={15} />
+        </button>
+      </section>
+    </>
+  )
+}
+
 export function Media({ system }: { system: System }) {
   const { title, artist, playing, art } = system.state
   return (
@@ -176,7 +219,8 @@ export function Controls({ system, run, dark, focus }: ControlProps) {
       <div className="connection">
         <button
           className={'bubble ' + (active ? 'connected' : 'offline')}
-          title={
+          title={tooltip(s, key) ?? 'Sharing settings'}
+          aria-label={
             key === 'wifi'
               ? 'Wi-Fi networks'
               : key === 'bluetooth'
@@ -219,7 +263,7 @@ export function Controls({ system, run, dark, focus }: ControlProps) {
           {connection(
             'bluetooth',
             'Bluetooth',
-            s.bluetooth === null ? 'Settings' : s.bluetooth ? 'On' : 'Off',
+            s.bluetooth === null ? 'Settings' : s.bluetooth ? s.bluetoothNames || 'On' : 'Off',
             Bluetooth,
           )}
           {connection('share', 'Sharing', 'Nearby devices', Radio)}

@@ -83,13 +83,21 @@ class Devices {
         catch(UnauthorizedAccessException) {}
         return -1;
     }
-    public static bool SetBrightness(int value) {
-        using(var searcher=new ManagementObjectSearcher(@"root\WMI","SELECT * FROM WmiMonitorBrightnessMethods"))
-        using(var result=searcher.Get()) {
-            foreach(ManagementObject monitor in result) using(monitor) {
-                return Convert.ToUInt32(monitor.InvokeMethod("WmiSetBrightness",new object[]{(uint)0,(byte)value}))==0;
+    string brightnessPath;
+    public bool SetBrightness(int value) {
+        try {
+            if(brightnessPath==null){
+                using(var searcher=new ManagementObjectSearcher(@"root\WMI","SELECT * FROM WmiMonitorBrightnessMethods"))
+                using(var result=searcher.Get()) {
+                    foreach(ManagementObject monitor in result) using(monitor) {
+                        brightnessPath=monitor.Path.Path;
+                        break;
+                    }
+                }
             }
-        }
-        return false;
+            if(brightnessPath==null)return false;
+            using(var monitor=new ManagementObject(brightnessPath))
+                return Convert.ToUInt32(monitor.InvokeMethod("WmiSetBrightness",new object[]{(uint)0,(byte)value}))==0;
+        } catch {brightnessPath=null;throw;}
     }
 }

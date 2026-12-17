@@ -20,17 +20,19 @@ Target environment is Windows 11 x64 with .NET Framework 4.8 and Microsoft Edge 
 
 - Click the Windows logo for system tools, settings, and **Quit Alpine**. The blue mountain icon in the notification area also has a quit option.
 - Use **Ctrl + Alt + Space** or the magnifying glass to search Start menu shortcuts and menu commands. If another application owns that shortcut, use the magnifying glass.
-- Click the switch icon near the clock for Control Center. Select Wi-Fi or Bluetooth to see connections and radio switches. The speaker inside the sound slider mutes and unmutes playback.
+- Click the switch icon near the clock for Control Center. Drag **Display** to adjust brightness as you move. Alpine sends the newest position as soon as the display driver is ready.
+- Click the [speaker icon](Sound.png) to see the default Windows playback device and adjust volume. Click the speaker inside the slider to mute or unmute. Click the output name to choose a device in Windows or **Volume mixer** to adjust individual apps.
 - Choose **Window** to switch, minimize, restore, or snap windows. **Go** opens folders in Explorer.
 - Use **Menu Bar Settings** to select icons, clock format, the light or dark bar, and optional sign-in launch. Leave the app in its permanent location before enabling sign-in launch.
 - Press **Esc** or click outside a panel to close it. Use the arrows to navigate menus.
 
 ## Wi-Fi and Bluetooth
 
-- [Wi-Fi](Wi-Fi.png) shows the connected network first, followed by available networks with signal strength, security, and saved status. **Connect to a network** opens the Windows network picker. If Windows blocks discovery, the panel links to location access settings.
+- Hover over either icon to see the connected network or devices. To pin Bluetooth, turn on **Bluetooth** in Menu Bar Settings.
+- In [Wi-Fi](Wi-Fi.png), select a network and click **Connect**. Saved networks use their Windows profiles. For a new WPA2 or WPA3 Personal network, [enter the password](Join.png) first. New connections use a temporary profile. To save a new network or sign in to a hidden or enterprise network, use **Connect to a network…** for the Windows picker. If Windows blocks discovery, the panel links to location access settings.
 - In Wi-Fi, use the **Mobile hotspot** switch to start or stop sharing. Click its label for Windows hotspot settings. If Windows does not expose direct controls, use the settings link.
-- [Bluetooth](Bluetooth.png) groups devices into Connected, Paired, and Nearby. For a new accessory, enable pairing mode and select **Pair or manage devices**. To pin the Bluetooth icon, turn on **Bluetooth** in Menu Bar Settings.
-- Discovery runs locally while the corresponding panel is open. Refresh restarts discovery. The lists depend on Windows permissions, hardware, and which devices are discoverable. Names are not saved to preferences.
+- In [Bluetooth](Bluetooth.png), select a paired or nearby device, then click **Connect**. Put new accessories in pairing mode and confirm any Windows prompts. Alpine requests an audio reconnect from compatible drivers and can initiate Bluetooth service discovery. Some accessories initiate their own connections. Wake the device or use **Pair or manage devices…** if Windows cannot confirm a connection.
+- Nearby discovery runs locally while the panel is open. A separate watcher tracks connected devices for hover text. Alpine keeps names and Wi-Fi passwords out of preferences and diagnostics.
 
 ## Customize the bar
 
@@ -93,6 +95,6 @@ $test = Start-Process .\release\Alpine.exe -ArgumentList '--smoke-test' -WindowS
 $test.ExitCode
 ```
 
-Use `--radio-test` to check Wi-Fi and Bluetooth discovery. It opens the panels in an isolated WebView2 test profile, reports counts without printing names, and leaves radio and hotspot settings unchanged.
+Use `--radio-test` to check discovery, network selection, temporary profile encoding and default audio output detection. It opens the panels in an isolated WebView2 test profile and reports counts without printing names. It leaves connections, radio and hotspot settings unchanged. The browser tests simulate joining and dragging the brightness slider.
 
 An exit code of zero indicates success. Replace `--smoke-test` with `--appbar-test` to exercise resizing, auto-hide and desktop visibility using a temporary test window. The test supplies pointer coordinates to the native visibility logic without moving your mouse. It checks the actual screen color and mouse target below the bar and beside an open menu, then verifies that Windows restores the original work area. The test uses a separate WebView2 profile.
