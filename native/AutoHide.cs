@@ -4,7 +4,9 @@ using System.Drawing;
 using System.Windows.Forms;
 
 sealed partial class Alpine {
-    const int RevealDelay=80, LeaveDelay=260, SlideDuration=135;
+    const int SlideDuration=135;
+    int revealDelay=80, hideDelay=260;
+    bool edgeActive;
     readonly Timer edgeTimer=new Timer{Interval=32};
     readonly Stopwatch clock=Stopwatch.StartNew();
     long pendingSince=-1, previousFrame;
@@ -14,7 +16,7 @@ sealed partial class Alpine {
 
     // No transparent window or reserved strip is needed to detect the screen edge.
     void PollEdge(object sender,EventArgs args){
-        if(mode!="autohide" || !ready)return;
+        if(!edgeActive || !ready)return;
         CheckPointer(Cursor.Position,Control.MouseButtons!=MouseButtons.None,clock.ElapsedMilliseconds);
     }
 
@@ -30,11 +32,13 @@ sealed partial class Alpine {
         bool inside=onScreen && y<Px(barHeight);
         bool wanted=showing || reveal>0 ? inside : atEdge;
         if(wanted==showing)pendingSince=-1;
-        else if(pendingSince<0)pendingSince=now;
-        else if(now-pendingSince>=(wanted?RevealDelay:LeaveDelay)){
-            showing=wanted;
-            pendingSince=-1;
-            previousFrame=now;
+        else{
+            if(pendingSince<0)pendingSince=now;
+            if(now-pendingSince>=(wanted?revealDelay:hideDelay)){
+                showing=wanted;
+                pendingSince=-1;
+                previousFrame=now;
+            }
         }
 
         double target=showing?1:0;
@@ -68,12 +72,14 @@ sealed partial class Alpine {
         if(!Visible){TopMost=true;Show();}
     }
 
-    void ConfigureEdge(){
-        bool auto=mode=="autohide";
+    void ConfigureEdge(bool auto){
+        // Repeated window checks must not restart an in-progress dwell or close an open menu.
+        if(auto==edgeActive)return;
+        edgeActive=auto;
         edgeTimer.Enabled=auto && !smoke && ready;
         pendingSince=-1;
         SlideTo(0);
-        if(!auto)return;
+        if(!auto){showing=true;reveal=1;return;}
         if(opened)HoldBar();
         else{
             showing=false;reveal=0;

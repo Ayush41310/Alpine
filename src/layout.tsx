@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from 'react'
+import { useState, type CSSProperties, type DragEvent } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
@@ -77,18 +77,71 @@ export function initialLayout(old: Record<string, boolean>): Layout {
   return layout
 }
 
-export const appearance = { height: 34, width: 100, transparent: false, visibility: 'docked' }
+export const appearance = {
+  height: 34,
+  width: 100,
+  transparent: false,
+  visibility: 'docked',
+  revealDelay: 80,
+  hideDelay: 260,
+}
 export type Appearance = typeof appearance
+const clampDelay = (v: number, defaultMs: number) =>
+  Number.isFinite(v) ? Math.max(0, Math.min(5000, Math.round(v))) : defaultMs
 export function initialAppearance(): Appearance {
   const value = { ...appearance, ...JSON.parse(localStorage.getItem('appearance') || '{}') }
   return {
     height: Math.max(22, Math.min(120, Math.round(value.height) || 34)),
     width: Math.max(15, Math.min(100, Math.round(value.width) || 100)),
     transparent: !!value.transparent,
-    visibility: ['docked', 'autohide', 'desktop'].includes(value.visibility)
+    revealDelay: clampDelay(value.revealDelay, appearance.revealDelay),
+    hideDelay: clampDelay(value.hideDelay, appearance.hideDelay),
+    visibility: ['docked', 'autohide', 'maximized', 'desktop'].includes(value.visibility)
       ? value.visibility
       : 'docked',
   }
+}
+
+function track(value: number, min: number, max: number): CSSProperties {
+  return { '--progress': ((value - min) / (max - min)) * 100 + '%' } as CSSProperties
+}
+
+function DelayField({ title, ms, update }: { title: string; ms: number; update: (ms: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <div className="delay-field">
+      <span>{title}</span>
+      <input
+        type="range"
+        min={0}
+        max={5000}
+        step={1}
+        style={track(ms, 0, 5000)}
+        aria-label={title}
+        value={ms}
+        aria-valuetext={ms + ' milliseconds'}
+        onChange={(e) => update(e.target.valueAsNumber)}
+      />
+      <label>
+        <input
+          type="number"
+          min={0}
+          max={5000}
+          aria-label={title + ' in milliseconds'}
+          value={draft ?? ms}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            if (e.target.value !== '') update(clampDelay(e.target.valueAsNumber, ms))
+          }}
+          onBlur={() => setDraft(null)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+          }}
+        />
+        ms
+      </label>
+    </div>
+  )
 }
 
 export function AppearanceSettings({
@@ -103,6 +156,7 @@ export function AppearanceSettings({
   const descriptions: Record<string, string> = {
     docked: 'Maximized windows leave room for the bar.',
     autohide: 'Move the pointer to the top edge to reveal the bar, even over maximized windows.',
+    maximized: 'Visible on the desktop. Move to the top edge to reveal it over a maximized window.',
     desktop: 'The bar hides when a window is maximized on this display.',
   }
   return (
@@ -112,51 +166,80 @@ export function AppearanceSettings({
         Customize layout
         <ChevronRight className="ml-auto" size={16} />
       </button>
-      <div className="setting">
-        Visibility
-        <select
-          aria-label="Visibility"
-          value={value.visibility}
-          onChange={(e) => set({ ...value, visibility: e.target.value })}
-        >
-          <option value="docked">Docked</option>
-          <option value="autohide">Auto-hide</option>
-          <option value="desktop">Desktop only</option>
-        </select>
-      </div>
-      <p className="secondary hint">{descriptions[value.visibility]}</p>
-      <div className="setting">
-        Transparent menu bar
-        <Switch
-          label="Transparent menu bar"
-          checked={value.transparent}
-          toggle={() => set({ ...value, transparent: !value.transparent })}
-        />
-      </div>
-      {(['height', 'width'] as const).map((k) => {
-        const title = k === 'height' ? 'Height' : 'Width'
-        return (
-          <label className="dimension" key={k}>
-            {title}
-            <input
-              type="range"
-              aria-label={'Bar ' + k}
-              min={k === 'height' ? 22 : 15}
-              max={k === 'height' ? 120 : 100}
-              value={value[k]}
-              onChange={(e) => set({ ...value, [k]: e.target.valueAsNumber })}
+      <div className="settings-group">
+        <div className="setting">
+          Visibility
+          <select
+            aria-label="Visibility"
+            value={value.visibility}
+            onChange={(e) => set({ ...value, visibility: e.target.value })}
+          >
+            <option value="docked">Docked</option>
+            <option value="autohide">Auto-hide</option>
+            <option value="maximized">Auto-hide when maximized</option>
+            <option value="desktop">Desktop only</option>
+          </select>
+        </div>
+        <p className="secondary hint">{descriptions[value.visibility]}</p>
+        {['autohide', 'maximized'].includes(value.visibility) && (
+          <div className="timing">
+            <DelayField
+              title="Reveal delay"
+              ms={value.revealDelay}
+              update={(revealDelay) => set({ ...value, revealDelay })}
             />
-            <output>
-              {value[k]}
-              {k === 'height' ? ' px' : '%'}
-            </output>
-          </label>
-        )
-      })}
-      <button className="link" onClick={() => set({ ...value, height: 34, width: 100 })}>
-        Reset size
-      </button>
-      <hr />
+            <DelayField
+              title="Hide delay"
+              ms={value.hideDelay}
+              update={(hideDelay) => set({ ...value, hideDelay })}
+            />
+            <button
+              className="link"
+              onClick={() =>
+                set({ ...value, revealDelay: appearance.revealDelay, hideDelay: appearance.hideDelay })
+              }
+            >
+              Reset delays
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="settings-group">
+        <div className="setting">
+          Transparent menu bar
+          <Switch
+            label="Transparent menu bar"
+            checked={value.transparent}
+            toggle={() => set({ ...value, transparent: !value.transparent })}
+          />
+        </div>
+        {(['height', 'width'] as const).map((k) => {
+          const title = k === 'height' ? 'Height' : 'Width'
+          const min = k === 'height' ? 22 : 15
+          const max = k === 'height' ? 120 : 100
+          return (
+            <label className="dimension" key={k}>
+              {title}
+              <input
+                type="range"
+                aria-label={'Bar ' + k}
+                min={min}
+                max={max}
+                style={track(value[k], min, max)}
+                value={value[k]}
+                onChange={(e) => set({ ...value, [k]: e.target.valueAsNumber })}
+              />
+              <output>
+                {value[k]}
+                {k === 'height' ? ' px' : '%'}
+              </output>
+            </label>
+          )
+        })}
+        <button className="link" onClick={() => set({ ...value, height: 34, width: 100 })}>
+          Reset size
+        </button>
+      </div>
     </div>
   )
 }

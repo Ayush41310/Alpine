@@ -59,7 +59,7 @@ sealed partial class Alpine : Form {
         };
         pulse.Tick+=(sender,e)=>{
             Desktop.Track();
-            if(mode=="desktop")UpdateVisibility();
+            if(mode=="desktop" || mode=="maximized")UpdateVisibility();
             if(lastApp!=Desktop.App){ lastApp=Desktop.App;Post(new{kind="status",app=lastApp}); }
             if(++counter%5==0)RefreshStatus();
         };
@@ -78,7 +78,7 @@ sealed partial class Alpine : Form {
         opened=rect!=null && rect[2]>0 && rect[3]>0;
         if(opened){
             int x=Px(rect[0]),y=Px(rect[1]),w=Px(rect[2]),h=Px(rect[3]);
-            int d=Math.Min(Math.Min(w,h),Px(rect[1]==barHeight+2?24:36));
+            int d=Math.Min(Math.Min(w,h),Px(rect.Length==5?2*rect[4]:36));
             using(var path=new GraphicsPath()){
                 path.AddArc(x,y,d,d,180,90);path.AddArc(x+w-d,y,d,d,270,90);
                 path.AddArc(x+w-d,y+h-d,d,d,0,90);path.AddArc(x,y+h-d,d,d,90,90);
@@ -142,7 +142,7 @@ sealed partial class Alpine : Form {
         } catch(Exception ex){Fail(ex.Message);}
     }
     void ShowPanel(string kind){
-        if(mode=="autohide")HoldBar();
+        if(edgeActive)HoldBar();
         else if(!Visible){Show();TopMost=true;}
         Activate();SetForegroundWindow(Handle);view.Focus();Post(new{kind});
     }
@@ -198,6 +198,7 @@ sealed partial class Alpine : Form {
                 case "ready":
                     ready=true;
                     UpdateVisibility();
+                    Post(new{kind="material",message=acrylic?"acrylic":"tint"});
                     Post(new{kind="status",app=Desktop.App,windows=Desktop.Windows()});
                     RefreshStatus();
                     if(!smoke)pulse.Start();
@@ -210,10 +211,10 @@ sealed partial class Alpine : Form {
                 case "appearance":ApplyAppearance(value);return;
                 case "bounds":
                     var rect=value.Split(',').Select(int.Parse).ToArray();
-                    if(rect.Length!=4||rect.Any(v=>v<0||v>32768))return;
+                    if((rect.Length!=4 && rect.Length!=5)||rect.Any(v=>v<0||v>32768))return;
                     if(!opened && rect[2]>0)Post(new{kind="status",windows=Desktop.Windows()});
                     Clip(rect);
-                    if(opened && mode=="autohide")HoldBar();
+                    if(opened && edgeActive)HoldBar();
                     return;
                 case "volume": Audio.Update(Math.Max(0,Math.Min(100,int.Parse(value))));return;
                 case "mute": Audio.Update(-1,true);break;

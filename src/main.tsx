@@ -130,7 +130,13 @@ function Calendar({ now, run }: { now: Date; run: (a: string) => void }) {
 }
 
 // Preview only. In Windows, the native host can track the edge even while its window is hidden.
-function usePreviewHide(enabled: boolean, opened: boolean, height: number) {
+function usePreviewHide(
+  enabled: boolean,
+  opened: boolean,
+  height: number,
+  revealDelay: number,
+  hideDelay: number,
+) {
   const [hidden, setHidden] = useState(enabled)
   const cursorY = useRef(Infinity)
   useEffect(() => {
@@ -152,7 +158,8 @@ function usePreviewHide(enabled: boolean, opened: boolean, height: number) {
         cancel()
         return
       }
-      if (pending === undefined) pending = window.setTimeout(() => setHidden(!stay), hidden ? 80 : 260)
+      if (pending === undefined)
+        pending = window.setTimeout(() => setHidden(!stay), hidden ? revealDelay : hideDelay)
     }
     const move = (event: PointerEvent) => update(event.clientY, event.buttons)
     const leave = () => update(Infinity)
@@ -164,7 +171,7 @@ function usePreviewHide(enabled: boolean, opened: boolean, height: number) {
       document.removeEventListener('pointermove', move)
       document.removeEventListener('pointerleave', leave)
     }
-  }, [enabled, opened, hidden, height])
+  }, [enabled, opened, hidden, height, revealDelay, hideDelay])
   return enabled && !opened && hidden
 }
 
@@ -203,6 +210,7 @@ function Alpine() {
   const system = useSystem(
     useCallback(
       (e) => {
+        if (e.kind === 'material') document.documentElement.dataset.material = e.message
         if (e.kind === 'tint')
           document.documentElement.style.setProperty(
             '--tint',
@@ -250,7 +258,7 @@ function Alpine() {
   useEffect(() => {
     localStorage.setItem('appearance', JSON.stringify(appearance))
   }, [appearance])
-  const { height, width: barWidth, visibility, transparent } = appearance
+  const { height, width: barWidth, visibility, transparent, revealDelay, hideDelay } = appearance
   const moduleIDs = zones
     .flatMap((zone) => layout[zone])
     .filter((id) => (id !== 'focus' || focus) && (id !== 'battery' || s.battery >= 0))
@@ -261,11 +269,30 @@ function Alpine() {
   const barPixels = Math.min(width, Math.max(220, Math.round((width * barWidth) / 100)))
   const inset = Math.floor((width - barPixels) / 2)
   const size = Math.min(1.6, height / 34)
-  const previewHidden = usePreviewHide(!host && visibility === 'autohide', !!panel, height)
+  const [fullScreen, setFullScreen] = useState(!!document.fullscreenElement)
+  useEffect(() => {
+    const update = () => setFullScreen(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', update)
+    return () => document.removeEventListener('fullscreenchange', update)
+  }, [])
+  const previewAuto = !host && (visibility === 'autohide' || (visibility === 'maximized' && fullScreen))
+  const previewHidden = usePreviewHide(previewAuto, !!panel, height, revealDelay, hideDelay)
 
   useLayoutEffect(() => {
-    send('appearance', [height, inset, barPixels, visibility, Number(transparent)].join(','))
-  }, [height, inset, barPixels, visibility, transparent])
+    send(
+      'appearance',
+      [
+        height,
+        inset,
+        barPixels,
+        visibility,
+        Number(transparent),
+        revealDelay,
+        hideDelay,
+        Number(prefs.dark),
+      ].join(','),
+    )
+  }, [height, inset, barPixels, visibility, transparent, revealDelay, hideDelay, prefs.dark])
   useLayoutEffect(() => {
     const container = nav.current
     if (!container) return
@@ -343,7 +370,8 @@ function Alpine() {
                 : button.right - box.offsetWidth
       box.style.left = Math.round(Math.max(7, Math.min(x, width - box.offsetWidth - 7))) + 'px'
       const rect = box.getBoundingClientRect()
-      send('bounds', [rect.left, rect.top, rect.width, rect.height].map(Math.ceil).join(','))
+      const radius = parseFloat(getComputedStyle(box).borderTopLeftRadius)
+      send('bounds', [rect.left, rect.top, rect.width, rect.height, radius].map(Math.ceil).join(','))
     }
     place()
     const observer = new ResizeObserver(place)
@@ -376,7 +404,7 @@ function Alpine() {
       if (
         e.target instanceof HTMLSelectElement ||
         panel === 'layout' ||
-        (e.target instanceof HTMLInputElement && e.target.type === 'range')
+        (e.target instanceof HTMLInputElement && ['range', 'number'].includes(e.target.type))
       )
         return
       const items = [...pop.current.querySelectorAll<HTMLButtonElement>('.row')]
@@ -659,7 +687,7 @@ function Alpine() {
         return (
           <>
             {heading('Alpine')}
-            <p>Windows menu bar · Version 1.2</p>
+            <p>Windows menu bar · Version 1.3</p>
             <p className="secondary">React, TypeScript & WebView2</p>
             <hr />
             {list([
@@ -700,31 +728,38 @@ function Alpine() {
               set={setAppearance}
               edit={() => open('layout', 'system')}
             />
-            {(Object.keys(labels) as Option[]).map((k) => (
-              <div className="setting" key={k}>
-                {labels[k]}
-                <Switch
-                  label={labels[k]}
-                  checked={
-                    ['music', 'sound', 'bluetooth'].includes(k)
-                      ? zoneOf(layout, k) !== 'hidden'
-                      : prefs[k]
-                  }
-                  toggle={() => toggle(k)}
-                />
-              </div>
-            ))}
-            {host && (
-              <div className="setting">
-                Start at sign-in
-                <Switch label="Start at sign-in" checked={s.startup} toggle={() => change('startup')} />
-              </div>
-            )}
-            <hr />
-            {list([
-              ['Using Alpine', 'help'],
-              ['Quit Alpine', 'quit'],
-            ])}
+            <div className="settings-group preference-list">
+              {(Object.keys(labels) as Option[]).map((k) => (
+                <div className="setting" key={k}>
+                  {labels[k]}
+                  <Switch
+                    label={labels[k]}
+                    checked={
+                      ['music', 'sound', 'bluetooth'].includes(k)
+                        ? zoneOf(layout, k) !== 'hidden'
+                        : prefs[k]
+                    }
+                    toggle={() => toggle(k)}
+                  />
+                </div>
+              ))}
+              {host && (
+                <div className="setting">
+                  Start at sign-in
+                  <Switch
+                    label="Start at sign-in"
+                    checked={s.startup}
+                    toggle={() => change('startup')}
+                  />
+                </div>
+              )}
+            </div>
+            <div className="preference-footer">
+              {list([
+                ['Using Alpine', 'help'],
+                ['Quit Alpine', 'quit'],
+              ])}
+            </div>
           </>
         )
       case 'focus':
@@ -851,7 +886,7 @@ function Alpine() {
       )}
       <nav
         ref={nav}
-        className={!host && visibility === 'autohide' ? 'auto-bar' : ''}
+        className={previewAuto ? 'auto-bar' : ''}
         inert={previewHidden}
         aria-label="Menu bar"
         onDragOver={panel === 'layout' ? (e) => barDrag.place(e, false) : undefined}

@@ -5,7 +5,12 @@ test('auto-hide reveals from the edge and keeps open panels accessible', async (
   const nav = page.locator('nav')
   const visibility = page.getByLabel('Visibility')
   await page.getByLabel('Menu bar settings', { exact: true }).click()
-  await expect(visibility.locator('option')).toHaveText(['Docked', 'Auto-hide', 'Desktop only'])
+  await expect(visibility.locator('option')).toHaveText([
+    'Docked',
+    'Auto-hide',
+    'Auto-hide when maximized',
+    'Desktop only',
+  ])
   await visibility.selectOption('autohide')
   await page.mouse.move(700, 500)
   await page.keyboard.press('Escape')
@@ -59,6 +64,8 @@ test('previous overlay selection migrates to Docked with size and transparency i
   await expect(page.getByLabel('Visibility')).toHaveValue('docked')
   expect(await page.evaluate(() => JSON.parse(localStorage.appearance))).toEqual({
     visibility: 'docked',
+    revealDelay: 80,
+    hideDelay: 260,
     width: 75,
     height: 46,
     transparent: true,

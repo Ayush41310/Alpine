@@ -175,7 +175,7 @@ export function Controls({ system, run, dark, focus }: ControlProps) {
     return (
       <div className="connection">
         <button
-          className={'bubble ' + (active ? 'bg-[#007aff] text-white' : '')}
+          className={'bubble ' + (active ? 'connected' : 'offline')}
           title={
             key === 'share' || active === null
               ? label + ' settings'
@@ -225,9 +225,7 @@ export function Controls({ system, run, dark, focus }: ControlProps) {
         <div className="grid grid-rows-[1fr_1.24fr] gap-[10px]">
           <div className="tile flex items-center px-3 gap-2.5">
             <button
-              className={
-                'bubble ' + (focus ? 'bg-violet-500 text-white' : 'text-violet-600 bg-violet-500/15')
-              }
+              className={'bubble focus' + (focus ? ' active' : '')}
               title={focus ? 'End Focus' : 'Start Focus'}
               onClick={() => run('toggleFocus')}
             >
